@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      # ONE signed APK, nothing else
+      - run: gradle assembleRelease
+      - run: cp app/build/outputs/apk/release/app-release.apk PocketBudget.apk
+      # Direct download: GitHub > your repository > Releases > "Pocket Budget (latest)" > PocketBudget.apk
+      - name: Publish PocketBudget.apk as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest PocketBudget.apk --target "${{ github.sha }}" --title "Pocket Budget (latest)" --notes "Build ${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketBudget
+          path: PocketBudget.apk
+          if-no-files-found: error
